@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agentic AI Cost Calculator — by Madhur Sabherwal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root{--ink:#0b1020;--muted:#6b7280;--brand:#2563eb;--card:#ffffff;--bg:#f6f7fb}
+    html{color-scheme:light}
+    body{background:var(--bg);} 
+    .card{background:var(--card);} 
+    .grid-auto{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem}
+    input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-inner-spin-button{ -webkit-appearance: none; margin: 0; }
+    input[type="number"]{ -moz-appearance: textfield; }
+  </style>
+</head>
+<body class="min-h-screen text-[15px] text-slate-800">
+  <header class="sticky top-0 z-10 backdrop-blur supports-[backdrop-filter]:bg-white/70 bg-white/90 border-b">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <h1 class="text-xl md:text-2xl font-semibold tracking-tight text-slate-900">Agentic AI Cost Calculator</h1>
+        <p class="text-sm text-slate-500">Created by <strong>Madhur Sabherwal</strong> — For reference purposes only</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <select id="currency" class="px-3 py-2 rounded-lg border bg-white">
+          <option value="USD">USD $</option>
+          <option value="AUD">AUD $</option>
+          <option value="INR">INR ₹</option>
+          <option value="EUR">EUR €</option>
+          <option value="GBP">GBP £</option>
+        </select>
+        <button id="btnPreset" class="px-3 py-2 rounded-lg border">Presets</button>
+        <button id="btnExport" class="px-3 py-2 rounded-lg bg-slate-900 text-white">Export</button>
+        <button id="btnImport" class="px-3 py-2 rounded-lg border">Import</button>
+        <button id="btnShare" class="px-3 py-2 rounded-lg border">Share Link</button>
+        <button id="btnShowTests" class="px-3 py-2 rounded-lg border">Tests</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <!-- Disclaimer -->
+    <div class="card rounded-xl p-3 shadow-sm border text-sm text-slate-600">
+      <strong>Disclaimer:</strong> These costs are <u>estimates for reference only</u>. Actual billing varies by provider pricing, usage mix, regions, discounts, and taxes.
+    </div>
+
+    <!-- Summary KPIs -->
+    <section class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="card rounded-2xl p-4 shadow-sm border">
+        <div class="text-sm text-slate-500">Monthly Run‑Rate</div>
+        <div id="kpiMonthly" class="text-2xl font-semibold" aria-live="polite">$0</div>
+      </div>
+      <div class="card rounded-2xl p-4 shadow-sm border">
+        <div class="text-sm text-slate-500">One‑Off Setup</div>
+        <div id="kpiSetup" class="text-2xl font-semibold" aria-live="polite">$0</div>
+      </div>
+      <div class="card rounded-2xl p-4 shadow-sm border">
+        <div class="text-sm text-slate-500">Unit Cost / Run</div>
+        <div id="kpiUnit" class="text-2xl font-semibold" aria-live="polite">$0</div>
+      </div>
+      <div class="card rounded-2xl p-4 shadow-sm border">
+        <div class="text-sm text-slate-500">Runs / Month</div>
+        <div id="kpiRuns" class="text-2xl font-semibold" aria-live="polite">0</div>
+      </div>
+    </section>
+
+    <!-- Workload assumptions -->
+    <section class="card rounded-2xl p-5 shadow-sm border">
+      <h2 class="text-lg font-semibold mb-3">Workload & Traffic</h2>
+      <div class="grid-auto">
+        <label class="block">Agents <input id="agents" type="number" min="1" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="3"></label>
+        <label class="block">Steps per Run <input id="stepsPerRun" type="number" min="1" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="6"></label>
+        <label class="block">LLM Calls per Step <input id="callsPerStep" type="number" min="1" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="2"></label>
+        <label class="block">Avg Input Tokens / Call <input id="inTok" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="1200"></label>
+        <label class="block">Avg Output Tokens / Call <input id="outTok" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="600"></label>
+        <label class="block">Runs / Day <input id="runsPerDay" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="300"></label>
+        <label class="block">Days / Month <input id="daysPerMonth" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="30"></label>
+      </div>
+    </section>
+
+    <!-- LLM pricing -->
+    <section class="card rounded-2xl p-5 shadow-sm border">
+      <h2 class="text-lg font-semibold mb-3">LLM Pricing</h2>
+      <div class="grid-auto">
+        <label class="block">Model (free text) <input id="modelName" type="text" class="mt-1 w-full border rounded-lg px-3 py-2" placeholder="e.g., GPT‑4.1, Claude 3.5 Sonnet" value="GPT‑4.1"></label>
+        <label class="block">Input price ($ / 1K tokens) <input id="llmInPrice" type="number" min="0" step="0.0001" class="mt-1 w-full border rounded-lg px-3 py-2" value="0.005"></label>
+        <label class="block">Output price ($ / 1K tokens) <input id="llmOutPrice" type="number" min="0" step="0.0001" class="mt-1 w-full border rounded-lg px-3 py-2" value="0.015"></label>
+        <label class="block">Reasoning price ($ / 1K tokens) <input id="llmReasonPrice" type="number" min="0" step="0.0001" class="mt-1 w-full border rounded-lg px-3 py-2" value="0"></label>
+        <label class="block">Reasoning tokens % of output <input id="reasonPct" type="number" min="0" max="100" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="0"></label>
+      </div>
+    </section>
+
+    <!-- RAG/Embeddings/Vector -->
+    <section class="card rounded-2xl p-5 shadow-sm border">
+      <h2 class="text-lg font-semibold mb-3">RAG & Storage</h2>
+      <div class="grid-auto">
+        <label class="block">Embed price ($ / 1K tokens) <input id="embedPrice" type="number" min="0" step="0.0001" class="mt-1 w-full border rounded-lg px-3 py-2" value="0.0001"></label>
+        <label class="block">Avg tokens per new doc <input id="docTokens" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="3000"></label>
+        <label class="block">New docs ingested / month <input id="docsPerMonth" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="2000"></label>
+        <label class="block">Embed queries per run <input id="embedQueriesPerRun" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="2"></label>
+        <label class="block">Vector storage (GB) <input id="vecGB" type="number" min="0" step="0.1" class="mt-1 w-full border rounded-lg px-3 py-2" value="50"></label>
+        <label class="block">Vector $/GB‑month <input id="vecGBPrice" type="number" min="0" step="0.01" class="mt-1 w-full border rounded-lg px-3 py-2" value="0.25"></label>
+        <label class="block">Vector reads ($ / 1K ops) <input id="vecReadPrice" type="number" min="0" step="0.001" class="mt-1 w-full border rounded-lg px-3 py-2" value="0.005"></label>
+        <label class="block">Vector writes ($ / 1K ops) <input id="vecWritePrice" type="number" min="0" step="0.001" class="mt-1 w-full border rounded-lg px-3 py-2" value="0.02"></label>
+      </div>
+    </section>
+
+    <!-- Ops & People -->
+    <section class="card rounded-2xl p-5 shadow-sm border">
+      <h2 class="text-lg font-semibold mb-3">Ops, People & Platform</h2>
+      <div class="grid-auto">
+        <label class="block">Platform fixed ($ / month) <input id="platformFixed" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="500"></label>
+        <label class="block">External APIs cost / run ($) <input id="apiPerRun" type="number" min="0" step="0.01" class="mt-1 w-full border rounded-lg px-3 py-2" value="0.05"></label>
+        <label class="block">Observability/Evals ($ / month) <input id="obsFixed" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="200"></label>
+        <label class="block">Human review % of runs <input id="humanPct" type="number" min="0" max="100" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="10"></label>
+        <label class="block">Minutes per review <input id="humanMins" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="6"></label>
+        <label class="block">Reviewer hourly rate ($/hr) <input id="humanRate" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="40"></label>
+        <label class="block">GPU rental ($ / hr) <input id="gpuHr" type="number" min="0" step="0.1" class="mt-1 w-full border rounded-lg px-3 py-2" value="0"></label>
+        <label class="block">GPU hours / month <input id="gpuHrsMonth" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="0"></label>
+        <label class="block">Contingency overhead % <input id="contingency" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="15"></label>
+      </div>
+    </section>
+
+    <!-- People costs split setup vs ongoing -->
+    <section class="card rounded-2xl p-5 shadow-sm border">
+      <h2 class="text-lg font-semibold mb-3">People Costs</h2>
+      <div class="grid md:grid-cols-2 gap-4">
+        <div>
+          <h3 class="font-medium mb-2">One‑Off Setup (hours × rate)</h3>
+          <div class="grid-auto">
+            <label class="block">Solution Architect hours <input id="saHours" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="40"></label>
+            <label class="block">Solution Architect rate ($/hr) <input id="saRate" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="120"></label>
+            <label class="block">Engineer hours <input id="engHours" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="120"></label>
+            <label class="block">Engineer rate ($/hr) <input id="engRate" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="90"></label>
+            <label class="block">Data/ML hours <input id="mlHours" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="60"></label>
+            <label class="block">Data/ML rate ($/hr) <input id="mlRate" type="number" min="0" step="1" class="mt-1 w-full border rounded-lg px-3 py-2" value="100"></label>
+          </div>
+        </div>
+        <div>
+          <h3 class="font-medium mb-2">Ongoing (FTE fraction × monthly rate)</h3>
+          <div class="grid-auto">
+            <label class="block">Engineer FTE fraction <input id="engFTE" type="number" min="0" step="0.1" class="mt-1 w-full border rounded-lg px-3 py-2" value="0.5"></label>
+            <label class="block">Engineer monthly rate ($) <input id="engMonthly" type="number" min="0" step="100" class="mt-1 w-full border rounded-lg px-3 py-2" value="12000"></label>
+            <label class="block">PM FTE fraction <input id="pmFTE" type="number" min="0" step="0.1" class="mt-1 w-full border rounded-lg px-3 py-2" value="0.2"></label>
+            <label class="block">PM monthly rate ($) <input id="pmMonthly" type="number" min="0" step="100" class="mt-1 w-full border rounded-lg px-3 py-2" value="14000"></label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Breakdown table -->
+    <section class="card rounded-2xl p-5 shadow-sm border">
+      <h2 class="text-lg font-semibold mb-3">Cost Breakdown</h2>
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-sm">
+          <thead class="text-left text-slate-500">
+            <tr><th class="py-2 pr-4">Category</th><th class="py-2 pr-4">Monthly</th><th class="py-2 pr-4">One‑Off</th><th class="py-2">Notes</th></tr>
+          </thead>
+          <tbody id="breakdown"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Test panel (unit tests) -->
+    <section id="testPanel" class="card rounded-2xl p-5 shadow-sm border hidden">
+      <h2 class="text-lg font-semibold mb-3">Built‑in Tests</h2>
+      <p class="text-sm text-slate-600">Quick sanity checks to prevent regressions. These do not change your current inputs.</p>
+      <div class="flex gap-2 mt-3">
+        <button id="btnRunTests" class="px-3 py-2 rounded-lg bg-slate-900 text-white">Run Tests</button>
+        <span id="testSummary" class="text-sm text-slate-600"></span>
+      </div>
+      <div id="testResults" class="mt-3 space-y-2"></div>
+    </section>
+  </main>
+
+  <footer class="pb-16 text-center text-slate-500 space-y-3">
+    <p>You are free to use this tool: <strong>Static, client‑side only. No tracking, no keys. Save the page as <code>index.html</code> and push to GitHub Pages.</strong></p>
+    <p class="text-xs">© <span id="yr"></span> Madhur Sabherwal — reference calculator only.</p>
+  </footer>
+
+  <!-- Floating Buy Me a Coffee tab -->
+  <a href="https://buymeacoffee.com/maadhursabherwal" target="_blank" rel="noopener" class="fixed right-4 bottom-4 z-20 px-4 py-2 rounded-full shadow-lg bg-amber-400 text-black font-semibold hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-amber-300">☕ Buy me a coffee</a>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const inputs = [
+      'agents','stepsPerRun','callsPerStep','inTok','outTok','runsPerDay','daysPerMonth',
+      'modelName','llmInPrice','llmOutPrice','llmReasonPrice','reasonPct',
+      'embedPrice','docTokens','docsPerMonth','embedQueriesPerRun','vecGB','vecGBPrice','vecReadPrice','vecWritePrice',
+      'platformFixed','apiPerRun','obsFixed','humanPct','humanMins','humanRate','gpuHr','gpuHrsMonth','contingency',
+      'saHours','saRate','engHours','engRate','mlHours','mlRate','engFTE','engMonthly','pmFTE','pmMonthly','currency'
+    ];
+
+    function getVals(){
+      const v = Object.fromEntries(inputs.map(k => [k, $(k).value]));
+      for(const k of inputs){
+        const el = $(k);
+        if(el && el.type === 'number'){
+          v[k] = parseFloat(v[k] ?? 0);
+          if(Number.isNaN(v[k])) v[k] = 0;
+        }
+      }
+      v.runsPerMonth = (v.runsPerDay || 0) * (v.daysPerMonth || 0);
+      return v;
+    }
+
+    // Pure compute for tests
+    function computeCost(v){
+      const callsPerRun = (v.stepsPerRun||0) * (v.callsPerStep||0);
+      const reasonTok = (v.outTok||0) * ((v.reasonPct||0)/100);
+      const inTokRun = callsPerRun * (v.inTok||0);
+      const outTokRun = callsPerRun * (v.outTok||0);
+      const reasonTokRun = callsPerRun * reasonTok;
+
+      const llmInCostRun = (inTokRun/1000) * (v.llmInPrice||0);
+      const llmOutCostRun = (outTokRun/1000) * (v.llmOutPrice||0);
+      const llmReasonCostRun = (reasonTokRun/1000) * (v.llmReasonPrice||0);
+      const llmCostRun = llmInCostRun + llmOutCostRun + llmReasonCostRun;
+      const runsPerMonth = v.runsPerMonth ?? ((v.runsPerDay||0)*(v.daysPerMonth||0));
+      const llmMonthly = llmCostRun * runsPerMonth;
+
+      // Embeddings
+      const embedIngestMonthly = (((v.docTokens||0) * (v.docsPerMonth||0)) / 1000) * (v.embedPrice||0);
+      const embedQueryRun = (((v.embedQueriesPerRun||0) * 800) / 1000) * (v.embedPrice||0);
+      const embedQueryMonthly = embedQueryRun * runsPerMonth;
+
+      // Vector DB
+      const vecStorage = (v.vecGB||0) * (v.vecGBPrice||0);
+      const vecReadsMonthly = (((v.embedQueriesPerRun||0) * runsPerMonth) / 1000) * (v.vecReadPrice||0);
+      const vecWritesMonthly = ((v.docsPerMonth||0) / 1000) * (v.vecWritePrice||0);
+
+      // APIs & platform
+      const apiMonthly = (v.apiPerRun||0) * runsPerMonth;
+      const platformMonthly = (v.platformFixed||0);
+      const obsMonthly = (v.obsFixed||0);
+
+      // Human review
+      const reviewedRuns = runsPerMonth * ((v.humanPct||0)/100);
+      const minutesMonthly = reviewedRuns * (v.humanMins||0);
+      const humanMonthly = (minutesMonthly/60) * (v.humanRate||0);
+
+      // GPU
+      const gpuMonthly = (v.gpuHr||0) * (v.gpuHrsMonth||0);
+
+      // Ongoing people
+      const peopleMonthly = (v.engFTE||0) * (v.engMonthly||0) + (v.pmFTE||0) * (v.pmMonthly||0);
+
+      // One-off setup
+      const setup = (v.saHours||0)*(v.saRate||0) + (v.engHours||0)*(v.engRate||0) + (v.mlHours||0)*(v.mlRate||0);
+
+      // Subtotals
+      const variableMonthly = llmMonthly + embedQueryMonthly + apiMonthly + humanMonthly + vecReadsMonthly;
+      const fixedMonthly = vecStorage + vecWritesMonthly + platformMonthly + obsMonthly + gpuMonthly + peopleMonthly + embedIngestMonthly;
+      let monthly = variableMonthly + fixedMonthly;
+      const contingency = monthly * ((v.contingency||0)/100);
+      monthly += contingency;
+
+      // Unit economics
+      const unitVar = llmCostRun + embedQueryRun + (v.apiPerRun||0) + (((v.humanPct||0)/100)*((v.humanMins||0)/60)*(v.humanRate||0));
+      const unitAllocFixed = (fixedMonthly + contingency) / Math.max(1, runsPerMonth);
+      const unitTotal = unitVar + unitAllocFixed;
+
+      return {
+        runsPerMonth, callsPerRun,
+        llmMonthly, embedIngestMonthly, embedQueryMonthly, vecStorage, vecReadsMonthly, vecWritesMonthly,
+        apiMonthly, platformMonthly, obsMonthly, humanMonthly, gpuMonthly, peopleMonthly,
+        variableMonthly, fixedMonthly, contingency, monthly, setup, unitTotal,
+        modelName: v.modelName
+      };
+    }
+
+    function fmt(n){
+      const cur = $('currency').value || 'USD';
+      const sym = {USD:'$',AUD:'$ ',INR:'₹',EUR:'€',GBP:'£'}[cur]||'$';
+      return sym + (Number(n||0)).toLocaleString(undefined,{maximumFractionDigits:2});
+    }
+
+    function calc(){
+      const v = getVals();
+      const r = computeCost(v);
+
+      $('kpiMonthly').textContent = fmt(r.monthly);
+      $('kpiSetup').textContent = fmt(r.setup);
+      $('kpiUnit').textContent = fmt(r.unitTotal);
+      $('kpiRuns').textContent = (r.runsPerMonth).toLocaleString();
+
+      const rows = [
+        ['LLM usage', fmt(r.llmMonthly), '', `${r.callsPerRun.toFixed(0)} calls/run · ${v.modelName||''}`],
+        ['Embeddings — queries', fmt(r.embedQueryMonthly), '', `${v.embedQueriesPerRun||0} / run`],
+        ['Embeddings — ingestion', fmt(r.embedIngestMonthly), '', `${v.docsPerMonth||0} docs/mo`],
+        ['Vector storage (GB)', fmt(r.vecStorage), '', `${v.vecGB||0} GB`],
+        ['Vector reads', fmt(r.vecReadsMonthly), '', 'per‑1K ops'],
+        ['Vector writes', fmt(r.vecWritesMonthly), '', 'per‑1K ops'],
+        ['External APIs', fmt(r.apiMonthly), '', fmt(v.apiPerRun||0) + ' / run'],
+        ['Platform fixed', fmt(r.platformMonthly), '', 'orchestration/hosting'],
+        ['Observability/Evals', fmt(r.obsMonthly), '', 'evals, tracing, metrics'],
+        ['Human‑in‑the‑loop', fmt(r.humanMonthly), '', `${v.humanPct||0}% runs, ${v.humanMins||0}m/review`],
+        ['GPU rental', fmt(r.gpuMonthly), '', `${v.gpuHrsMonth||0} hrs`],
+        ['People (ongoing)', fmt(r.peopleMonthly), '', `${v.engFTE||0} eng FTE, ${v.pmFTE||0} PM FTE`],
+        ['Contingency', fmt(r.contingency), '', `${v.contingency||0}%`],
+        ['—','—','—',''],
+        ['Total monthly', fmt(r.monthly), '', ''],
+        ['One‑off setup', '', fmt(r.setup), 'SA/Eng/ML hours']
+      ];
+      $('breakdown').innerHTML = rows.map(r=>`<tr class="border-t"><td class="py-2 pr-4">${r[0]}</td><td class="py-2 pr-4">${r[1]}</td><td class="py-2 pr-4">${r[2]}</td><td class="py-2 text-slate-500">${r[3]}</td></tr>`).join('');
+
+      return r;
+    }
+
+    function bind(){
+      for(const k of inputs){ if($(k)) { $(k).addEventListener('input', calc); $(k).addEventListener('change', calc); } }
+      $('currency').addEventListener('change', calc);
+
+      $('btnExport').addEventListener('click', ()=>{
+        const v = getVals();
+        const json = JSON.stringify(v, null, 2);
+        const blob = new Blob([json],{type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'agentic_ai_cost_config.json'; a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      $('btnImport').addEventListener('click', ()=>{
+        const modal = $('modal');
+        $('modalTitle').textContent = 'Import configuration (paste JSON)';
+        $('modalBody').innerHTML = `<textarea id="importArea" class="w-full h-56 border rounded-lg p-2 font-mono text-xs" placeholder='{"agents":3, ...}'></textarea>\
+        <div class="mt-3 flex justify-end"><button id="doImport" class="px-3 py-2 rounded-lg bg-slate-900 text-white">Import</button></div>`;
+        modal.showModal();
+        $('doImport').onclick = ()=>{
+          try{
+            const data = JSON.parse($('importArea').value);
+            for(const k of Object.keys(data)){
+              if($(k)){ $(k).value = data[k]; }
+            }
+            calc(); modal.close();
+          }catch(e){ alert('Invalid JSON'); }
+        };
+      });
+
+      $('btnShare').addEventListener('click', ()=>{
+        const v = getVals();
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(v))));
+        const link = location.origin + location.pathname + '#cfg=' + encoded;
+        navigator.clipboard.writeText(link).then(()=>alert('Shareable link copied to clipboard.'));
+      });
+
+      $('btnPreset').addEventListener('click', ()=>{
+        const presets = {
+          'MVP Pilot (light)': {
+            agents:2, stepsPerRun:4, callsPerStep:2, inTok:800, outTok:400, runsPerDay:80, daysPerMonth:30,
+            modelName:'Mid‑tier GPT', llmInPrice:0.003, llmOutPrice:0.01, llmReasonPrice:0, reasonPct:0,
+            embedPrice:0.0001, docTokens:2500, docsPerMonth:500, embedQueriesPerRun:1, vecGB:10, vecGBPrice:0.25, vecReadPrice:0.005, vecWritePrice:0.02,
+            platformFixed:200, apiPerRun:0.02, obsFixed:50, humanPct:5, humanMins:4, humanRate:40, gpuHr:0, gpuHrsMonth:0, contingency:10,
+            saHours:24, saRate:120, engHours:80, engRate:90, mlHours:24, mlRate:100, engFTE:0.2, engMonthly:12000, pmFTE:0.1, pmMonthly:14000,
+            currency:'USD'
+          },
+          'Production RAG (balanced)': {
+            agents:3, stepsPerRun:6, callsPerStep:2, inTok:1200, outTok:600, runsPerDay:300, daysPerMonth:30,
+            modelName:'GPT‑4.1', llmInPrice:0.005, llmOutPrice:0.015, llmReasonPrice:0, reasonPct:0,
+            embedPrice:0.00013, docTokens:3000, docsPerMonth:2000, embedQueriesPerRun:2, vecGB:50, vecGBPrice:0.25, vecReadPrice:0.004, vecWritePrice:0.015,
+            platformFixed:500, apiPerRun:0.05, obsFixed:200, humanPct:10, humanMins:6, humanRate:40, gpuHr:0, gpuHrsMonth:0, contingency:15,
+            saHours:40, saRate:120, engHours:120, engRate:90, mlHours:60, mlRate:100, engFTE:0.5, engMonthly:12000, pmFTE:0.2, pmMonthly:14000,
+            currency:'USD'
+          },
+          'Heavy Reasoning + HITL': {
+            agents:5, stepsPerRun:8, callsPerStep:3, inTok:1600, outTok:900, runsPerDay:800, daysPerMonth:30,
+            modelName:'Reasoning model', llmInPrice:0.01, llmOutPrice:0.03, llmReasonPrice:0.03, reasonPct:50,
+            embedPrice:0.00013, docTokens:4000, docsPerMonth:5000, embedQueriesPerRun:3, vecGB:200, vecGBPrice:0.25, vecReadPrice:0.004, vecWritePrice:0.015,
+            platformFixed:1500, apiPerRun:0.12, obsFixed:600, humanPct:25, humanMins:8, humanRate:60, gpuHr:2.0, gpuHrsMonth:300, contingency:20,
+            saHours:100, saRate:140, engHours:300, engRate:110, mlHours:160, mlRate:130, engFTE:1.2, engMonthly:16000, pmFTE:0.6, pmMonthly:17000,
+            currency:'USD'
+          }
+        };
+        const modal = $('modal');
+        $('modalTitle').textContent = 'Presets';
+        $('modalBody').innerHTML = `<div class=\"space-y-3\">${Object.keys(presets).map(name=>`<button class=\"w-full text-left px-4 py-3 rounded-lg border hover:bg-slate-50\" data-name=\"${name}\"><span class=\"font-medium\">${name}</span><div class=\"text-slate-500 text-sm\">Load example assumptions</div></button>`).join('')}</div>`;
+        modal.showModal();
+        for(const btn of $('modalBody').querySelectorAll('button[data-name]')){
+          btn.addEventListener('click',()=>{
+            const data = presets[btn.dataset.name];
+            for(const [k,val] of Object.entries(data)){
+              if($(k)){ $(k).value = val; }
+            }
+            calc(); modal.close();
+          })
+        }
+      });
+
+      // Tests panel toggle
+      $('btnShowTests').addEventListener('click', ()=>{
+        $('testPanel').classList.toggle('hidden');
+      });
+      $('btnRunTests').addEventListener('click', runTests);
+
+      // Load config from URL hash
+      try{
+        const hash = location.hash;
+        if(hash.startsWith('#cfg=')){
+          const json = decodeURIComponent(escape(atob(hash.slice(5))));
+          const data = JSON.parse(json);
+          for(const k of Object.keys(data)) if($(k)) $(k).value = data[k];
+        }
+      }catch{}
+
+      calc();
+    }
+
+    // Tests
+    function approxEqual(a,b,eps=1e-6){ return Math.abs(a-b) <= eps; }
+    function defaultV(){
+      return {
+        agents:0, stepsPerRun:0, callsPerStep:0, inTok:0, outTok:0, runsPerDay:0, daysPerMonth:0,
+        modelName:'', llmInPrice:0, llmOutPrice:0, llmReasonPrice:0, reasonPct:0,
+        embedPrice:0, docTokens:0, docsPerMonth:0, embedQueriesPerRun:0, vecGB:0, vecGBPrice:0, vecReadPrice:0, vecWritePrice:0,
+        platformFixed:0, apiPerRun:0, obsFixed:0, humanPct:0, humanMins:0, humanRate:0, gpuHr:0, gpuHrsMonth:0, contingency:0,
+        saHours:0, saRate:0, engHours:0, engRate:0, mlHours:0, mlRate:0, engFTE:0, engMonthly:0, pmFTE:0, pmMonthly:0,
+        currency:'USD', runsPerMonth:0
+      };
+    }
+
+    function runTests(){
+      const results = [];
+
+      // Test 1: All zeros => monthly=0, setup=0, unit=0
+      (function(){
+        const v = defaultV();
+        const r = computeCost(v);
+        const pass = r.monthly===0 && r.setup===0 && r.unitTotal===0 && r.runsPerMonth===0;
+        results.push({name:'Zeros produce zero cost', pass, details:`monthly=${r.monthly}, setup=${r.setup}, unit=${r.unitTotal}`});
+      })();
+
+      // Test 2: Single run, simple LLM + API, no contingency
+      (function(){
+        const v = defaultV();
+        Object.assign(v, {
+          stepsPerRun:1, callsPerStep:1, inTok:1000, outTok:1000,
+          llmInPrice:0.01, llmOutPrice:0.02,
+          runsPerDay:1, daysPerMonth:1,
+          apiPerRun:1, contingency:0
+        });
+        const r = computeCost(v);
+        const expectedLLMRun = 0.01 + 0.02; // 0.03
+        const expectedMonthly = expectedLLMRun + 1; // 1 run; + api
+        const expectedSetup = 0;
+        const pass = approxEqual(r.monthly, expectedMonthly) && approxEqual(r.unitTotal, expectedMonthly) && r.setup===expectedSetup;
+        results.push({name:'Simple LLM+API math', pass, details:`got monthly=${r.monthly.toFixed(4)}, expected=${expectedMonthly.toFixed(4)}`});
+      })();
+
+      // Test 3: Contingency applies to (variable + fixed)
+      (function(){
+        const v = defaultV();
+        Object.assign(v, {runsPerDay:0, daysPerMonth:0, platformFixed:200, contingency:10});
+        const r = computeCost(v);
+        const expected = 200 * 1.10; // fixed 200 + 10%
+        const pass = approxEqual(r.monthly, expected);
+        results.push({name:'Contingency on total monthly', pass, details:`got=${r.monthly.toFixed(2)}, expected=${expected.toFixed(2)}`});
+      })();
+
+      const ok = results.every(x=>x.pass);
+      $('testSummary').textContent = ok ? 'All tests passed' : 'Some tests failed';
+      $('testResults').innerHTML = results.map(r=>`<div class="px-3 py-2 rounded-lg border ${r.pass?'border-green-300 bg-green-50':'border-red-300 bg-red-50'}"><div class="font-medium">${r.pass?'✅':'❌'} ${r.name}</div><div class="text-xs text-slate-600">${r.details}</div></div>`).join('');
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', bind);
+  </script>
+
+  <!-- Modal -->
+  <dialog id="modal" class="rounded-xl p-0 backdrop:bg-black/30">
+    <div class="card rounded-xl p-4 w-[min(92vw,720px)]">
+      <div class="flex items-center justify-between">
+        <h3 class="font-semibold" id="modalTitle">Dialog</h3>
+        <button onclick="document.getElementById('modal').close()" class="text-slate-500">✕</button>
+      </div>
+      <div id="modalBody" class="mt-3"></div>
+      <div class="mt-4 flex justify-end gap-2">
+        <button class="px-3 py-2 rounded-lg border" onclick="document.getElementById('modal').close()">Close</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
